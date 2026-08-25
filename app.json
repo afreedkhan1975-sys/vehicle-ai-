@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "AeroTwin AI",
+    "slug": "vehicle-ai-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0B1220"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "AeroTwin AI needs your location to show where you are on the dashboard.",
+          "locationWhenInUsePermission": "AeroTwin AI needs your location to show it on the dashboard.",
+          "isIosBackgroundLocationEnabled": false
+        }
+      ]
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "AeroTwin AI uses your location to display it on the dashboard.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "AeroTwin AI uses your location to display it on the dashboard."
+      }
+    },
+    "android": {
+      "package": "com.patta.vehicleaiapp",
+      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"],
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
