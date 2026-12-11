@@ -1561,6 +1561,54 @@ const LIVE_STATIONS = [
     lon: 80.2173,
     phone: '1800-103-9008',
   },
+  {
+    id: 'st_008',
+    name: 'Tata Power EZ Charge – HITEC City Cyber Towers',
+    brand: 'Tata Power EZ',
+    type: 'EV_DC',
+    typeName: 'Ultra-Fast DC Hub',
+    category: 'Electric',
+    address: 'Cyber Towers Junction, Madhapur, HITEC City, Hyderabad',
+    city: 'Hyderabad',
+    distanceKm: 4.1,
+    powerKw: 120,
+    plugTypes: ['CCS2', 'Type 2 (AC)'],
+    price: '₹15.00 / kWh',
+    availablePlugs: 5,
+    totalPlugs: 6,
+    status: 'Available',
+    rating: 4.8,
+    reviewsCount: 274,
+    openHours: '24/7 Open',
+    amenities: ['120 kW Fast DC', 'IT Park Café', 'Restrooms', '24/7 CCTV'],
+    lat: 17.4435,
+    lon: 78.3772,
+    phone: '1800-209-5161',
+  },
+  {
+    id: 'st_009',
+    name: 'Ather & Zeon Fast Hub – MG Road Trinity',
+    brand: 'Zeon Electric',
+    type: 'EV_DC',
+    typeName: 'City Fast DC Hub',
+    category: 'Electric',
+    address: 'Trinity Circle, MG Road, Bengaluru',
+    city: 'Bengaluru',
+    distanceKm: 1.8,
+    powerKw: 60,
+    plugTypes: ['CCS2', 'Type 2 (AC)'],
+    price: '₹14.00 / kWh',
+    availablePlugs: 4,
+    totalPlugs: 4,
+    status: 'Available',
+    rating: 4.7,
+    reviewsCount: 218,
+    openHours: '24/7 Open',
+    amenities: ['60 kW DC', 'Metro Connectivity', 'Covered Bay'],
+    lat: 12.9733,
+    lon: 77.6197,
+    phone: '1800-120-9366',
+  },
 ];
 
 async function fetchOpenChargeMapStations(lat: number, lon: number, radiusKm = 25) {
@@ -2177,7 +2225,7 @@ async function reverseWithBestProvider(lat: number, lon: number, googleKey?: str
         const label = [area, city].filter(Boolean).join(', ') || top.formatted_address;
         if (label) return { label, provider: 'google-geocoding' };
       }
-    } catch {}
+    } catch { }
   }
 
   if (genericKey) {
@@ -2192,7 +2240,7 @@ async function reverseWithBestProvider(lat: number, lon: number, googleKey?: str
         const label = [area, city].filter(Boolean).join(', ') || prop.formatted;
         if (label) return { label, provider: 'geoapify' };
       }
-    } catch {}
+    } catch { }
   }
 
   try {
@@ -2207,7 +2255,7 @@ async function reverseWithBestProvider(lat: number, lon: number, googleKey?: str
     ].filter(Boolean);
     const label = parts.length > 0 ? parts.join(', ') : (r?.data?.display_name?.split(',')[0] ?? '');
     if (label) return { label, provider: 'nominatim' };
-  } catch {}
+  } catch { }
 
   let nearestCity = '';
   let minKm = 25;
@@ -2234,8 +2282,8 @@ app.get('/api/location/config', (req: Request, res: Response) => {
     activeProvider: googleMapsConfigured
       ? 'Google Maps API'
       : locationApiConfigured
-      ? 'Geoapify Location API'
-      : 'OpenStreetMap Nominatim + GPS',
+        ? 'Geoapify Location API'
+        : 'OpenStreetMap Nominatim + GPS',
   });
 });
 
@@ -2271,7 +2319,7 @@ app.get('/api/location/search', async (req: Request, res: Response) => {
           }))
         );
       }
-    } catch {}
+    } catch { }
   }
 
   if (genericKey) {
@@ -2290,7 +2338,7 @@ app.get('/api/location/search', async (req: Request, res: Response) => {
           }))
         );
       }
-    } catch {}
+    } catch { }
   }
 
   try {
@@ -2315,7 +2363,7 @@ app.get('/api/location/search', async (req: Request, res: Response) => {
         };
       });
     if (places.length > 0) return res.json(places);
-  } catch {}
+  } catch { }
 
   const ql = q.toLowerCase();
   const dictMatches = Object.entries(CITY_COORDINATES)
