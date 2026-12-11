@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Colors, Typography, Radius } from '../theme';
+import { Ionicons } from '@expo/vector-icons';
 
 interface ChatBubbleProps {
   message: string;
@@ -13,7 +13,7 @@ export default function ChatBubble({ message, isUser = false, timestamp }: ChatB
     <View style={[styles.wrapper, isUser ? styles.wrapperUser : styles.wrapperAI]}>
       {!isUser && (
         <View style={styles.avatarAI}>
-          <Text style={styles.avatarText}>🤖</Text>
+          <Ionicons name="sparkles" size={14} color="#38BDF8" />
         </View>
       )}
       <View style={[styles.bubble, isUser ? styles.bubbleUser : styles.bubbleAI]}>
@@ -26,7 +26,7 @@ export default function ChatBubble({ message, isUser = false, timestamp }: ChatB
       </View>
       {isUser && (
         <View style={styles.avatarUser}>
-          <Text style={styles.avatarText}>👤</Text>
+          <Ionicons name="person" size={14} color="#FFFFFF" />
         </View>
       )}
     </View>
@@ -36,38 +36,49 @@ export default function ChatBubble({ message, isUser = false, timestamp }: ChatB
 const styles = StyleSheet.create({
   wrapper: { flexDirection: 'row', alignItems: 'flex-end', marginVertical: 6, paddingHorizontal: 4 },
   wrapperUser: { justifyContent: 'flex-end' },
-  wrapperAI:   { justifyContent: 'flex-start' },
+  wrapperAI: { justifyContent: 'flex-start' },
   avatarAI: {
-    width: 32, height: 32, borderRadius: 16,
-    backgroundColor: Colors.secondary + '30',
-    alignItems: 'center', justifyContent: 'center', marginRight: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(14, 165, 233, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
   },
   avatarUser: {
-    width: 32, height: 32, borderRadius: 16,
-    backgroundColor: Colors.primary + '30',
-    alignItems: 'center', justifyContent: 'center', marginLeft: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#0EA5E9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
   },
-  avatarText: { fontSize: 14 },
   bubble: {
-    maxWidth: '72%',
-    borderRadius: Radius.xl,
-    paddingHorizontal: 16,
+    maxWidth: '75%',
+    borderRadius: 16,
+    paddingHorizontal: 14,
     paddingVertical: 10,
   },
   bubbleAI: {
-    backgroundColor: Colors.card,
+    backgroundColor: '#0D1526',
     borderWidth: 1,
-    borderColor: Colors.glassBorder,
+    borderColor: 'rgba(148, 163, 184, 0.2)',
     borderBottomLeftRadius: 4,
   },
   bubbleUser: {
-    backgroundColor: Colors.primary,
+    backgroundColor: '#0284C7',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.4)',
     borderBottomRightRadius: 4,
   },
-  message: { ...Typography.body, lineHeight: 20 },
-  messageAI:   { color: Colors.textPrimary },
-  messageUser: { color: '#000', fontWeight: '500' },
-  timestamp: { ...Typography.tiny, marginTop: 4 },
-  tsAI:   { color: Colors.textMuted },
-  tsUser: { color: 'rgba(0,0,0,0.5)' },
+  message: { fontSize: 14, lineHeight: 20 },
+  messageAI: { color: '#F1F5F9' },
+  messageUser: { color: '#FFFFFF', fontWeight: '500' },
+  timestamp: { fontSize: 10, marginTop: 4 },
+  tsAI: { color: '#64748B' },
+  tsUser: { color: 'rgba(255,255,255,0.75)' },
 });

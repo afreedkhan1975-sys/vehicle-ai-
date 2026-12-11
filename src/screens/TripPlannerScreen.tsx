@@ -5,14 +5,15 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Radius, Typography } from '../theme';
-import GradientButton from '../components/GradientButton';
+import GlassCard from '../components/GlassCard';
 import { apiService } from '../services/api';
+import { useSafeTop } from '../utils/layout';
 
 export default function TripPlannerScreen({ navigation }: any) {
+  const safeTop = useSafeTop(6);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]); // today's date
+  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [time, setTime] = useState(() => {
     const now = new Date();
     const h = now.getHours();
@@ -29,7 +30,6 @@ export default function TripPlannerScreen({ navigation }: any) {
   const [vehiclesLoading, setVehiclesLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Load real vehicles from database
   useEffect(() => {
     (async () => {
       try {
@@ -63,96 +63,105 @@ export default function TripPlannerScreen({ navigation }: any) {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
-      <LinearGradient colors={[Colors.background, Colors.backgroundSecondary]} style={styles.header}>
+      <StatusBar barStyle="light-content" backgroundColor="#050811" />
+      <View style={[styles.header, { paddingTop: safeTop }]}>
         <View style={styles.headerRow}>
           <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
+            <Ionicons name="arrow-back" size={20} color="#F8FAFC" />
           </TouchableOpacity>
-          <Text style={styles.title}>Trip Planner</Text>
+          <Text style={styles.title}>AI Trip Planner</Text>
           <View style={{ width: 38 }} />
         </View>
-        <Text style={styles.subtitle}>AI-powered real-time trip readiness analysis</Text>
-      </LinearGradient>
+        <Text style={styles.subtitle}>Real-time route, fuel & vehicle readiness analysis</Text>
+      </View>
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
 
-          {/* Error Banner */}
           {!!error && (
             <View style={styles.errorBanner}>
-              <Ionicons name="alert-circle-outline" size={16} color="#ef4444" />
+              <Ionicons name="alert-circle" size={18} color="#F87171" />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           )}
 
           {/* Route Card */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>🗺️ Route Details</Text>
-            <Text style={styles.fieldLabel}>Starting Location</Text>
+          <GlassCard style={styles.card}>
+            <View style={styles.cardTitleRow}>
+              <Ionicons name="map-outline" size={18} color="#38BDF8" />
+              <Text style={styles.cardTitle}>Route Specification</Text>
+            </View>
+
+            <Text style={styles.fieldLabel}>Origin Location</Text>
             <View style={styles.inputWrap}>
-              <Ionicons name="radio-button-on" size={16} color={Colors.success} style={styles.inputIcon} />
+              <Ionicons name="radio-button-on" size={16} color="#10B981" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
                 value={from}
                 onChangeText={(v) => { setFrom(v); setError(''); }}
                 placeholder="e.g. Chennai, Mumbai, Delhi"
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor="#64748B"
               />
             </View>
 
             <View style={styles.routeDivider}>
               <View style={styles.routeLine} />
-              <TouchableOpacity onPress={() => { const tmp = from; setFrom(to); setTo(tmp); }}>
-                <Ionicons name="swap-vertical" size={18} color={Colors.primary} />
+              <TouchableOpacity style={styles.swapBtn} onPress={() => { const tmp = from; setFrom(to); setTo(tmp); }}>
+                <Ionicons name="swap-vertical" size={18} color="#38BDF8" />
               </TouchableOpacity>
               <View style={styles.routeLine} />
             </View>
 
-            <Text style={styles.fieldLabel}>Destination</Text>
+            <Text style={styles.fieldLabel}>Destination Location</Text>
             <View style={styles.inputWrap}>
-              <Ionicons name="location" size={16} color={Colors.danger} style={styles.inputIcon} />
+              <Ionicons name="location" size={16} color="#EF4444" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
                 value={to}
                 onChangeText={(v) => { setTo(v); setError(''); }}
-                placeholder="Where are you going?"
-                placeholderTextColor={Colors.textMuted}
+                placeholder="Where are you travelling to?"
+                placeholderTextColor="#64748B"
               />
             </View>
-          </View>
+          </GlassCard>
 
           {/* Date & Time */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>📅 Travel Schedule</Text>
+          <GlassCard style={styles.card}>
+            <View style={styles.cardTitleRow}>
+              <Ionicons name="calendar-outline" size={18} color="#38BDF8" />
+              <Text style={styles.cardTitle}>Schedule Details</Text>
+            </View>
             <View style={styles.rowInputs}>
               <View style={styles.halfWrap}>
-                <Text style={styles.fieldLabel}>Date</Text>
+                <Text style={styles.fieldLabel}>Departure Date</Text>
                 <View style={styles.inputWrap}>
-                  <Ionicons name="calendar-outline" size={16} color={Colors.textSecondary} style={styles.inputIcon} />
-                  <TextInput style={styles.input} value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" placeholderTextColor={Colors.textMuted} />
+                  <Ionicons name="calendar-outline" size={16} color="#64748B" style={styles.inputIcon} />
+                  <TextInput style={styles.input} value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" placeholderTextColor="#64748B" />
                 </View>
               </View>
               <View style={styles.halfWrap}>
                 <Text style={styles.fieldLabel}>Departure Time</Text>
                 <View style={styles.inputWrap}>
-                  <Ionicons name="time-outline" size={16} color={Colors.textSecondary} style={styles.inputIcon} />
-                  <TextInput style={styles.input} value={time} onChangeText={setTime} placeholder="HH:MM AM/PM" placeholderTextColor={Colors.textMuted} />
+                  <Ionicons name="time-outline" size={16} color="#64748B" style={styles.inputIcon} />
+                  <TextInput style={styles.input} value={time} onChangeText={setTime} placeholder="HH:MM AM/PM" placeholderTextColor="#64748B" />
                 </View>
               </View>
             </View>
-          </View>
+          </GlassCard>
 
-          {/* Vehicle Selection — Real Data */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>🚗 Select Vehicle</Text>
+          {/* Vehicle Selection */}
+          <GlassCard style={styles.card}>
+            <View style={styles.cardTitleRow}>
+              <Ionicons name="car-sport-outline" size={18} color="#38BDF8" />
+              <Text style={styles.cardTitle}>Assigned Fleet Vehicle</Text>
+            </View>
             {vehiclesLoading ? (
-              <ActivityIndicator color={Colors.primary} style={{ padding: 20 }} />
+              <ActivityIndicator color="#38BDF8" style={{ padding: 20 }} />
             ) : vehicles.length === 0 ? (
               <View style={styles.noVehicle}>
-                <Text style={styles.noVehicleText}>No vehicles found in your garage.</Text>
+                <Text style={styles.noVehicleText}>No vehicles registered in fleet.</Text>
                 <TouchableOpacity onPress={() => navigation.navigate('AddVehicle')}>
-                  <Text style={styles.noVehicleLink}>+ Add a vehicle first</Text>
+                  <Text style={styles.noVehicleLink}>+ Add vehicle first</Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -161,60 +170,77 @@ export default function TripPlannerScreen({ navigation }: any) {
                   key={v._id}
                   style={[styles.vehicleOption, selectedVehicle?._id === v._id && styles.vehicleOptionActive]}
                   onPress={() => setSelectedVehicle(v)}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.vehicleOptionEmoji}>{v.image || '🚗'}</Text>
+                  <View style={styles.vehicleIconWrap}>
+                    <Ionicons name="car-sport-outline" size={20} color="#38BDF8" />
+                  </View>
                   <View style={styles.vehicleOptionInfo}>
                     <Text style={styles.vehicleOptionName}>{v.name}</Text>
                     <Text style={styles.vehicleOptionSub}>
-                      {v.brand} · {v.fuelType} · {v.overallHealth ?? 0}% Health · {v.mileage?.toLocaleString()} km
+                      {v.brand} · {v.fuelType} · {v.overallHealth ?? 0}% Health · {(v.mileage || 0).toLocaleString()} km
                     </Text>
                   </View>
-                  <View style={[styles.radioOuter, selectedVehicle?._id === v._id && styles.radioOuterActive]}>
-                    {selectedVehicle?._id === v._id && <View style={styles.radioInner} />}
-                  </View>
+                  <Ionicons
+                    name={selectedVehicle?._id === v._id ? "radio-button-on" : "radio-button-off"}
+                    size={20}
+                    color={selectedVehicle?._id === v._id ? "#0284C7" : "#CBD5E1"}
+                  />
                 </TouchableOpacity>
               ))
             )}
-          </View>
+          </GlassCard>
 
-          {/* Passengers & Luggage */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>👥 Trip Details</Text>
+          {/* Passengers & Payload */}
+          <GlassCard style={styles.card}>
+            <View style={styles.cardTitleRow}>
+              <Ionicons name="people-outline" size={18} color="#38BDF8" />
+              <Text style={styles.cardTitle}>Payload & Passengers</Text>
+            </View>
             <View style={styles.rowInputs}>
               <View style={styles.halfWrap}>
                 <Text style={styles.fieldLabel}>Passengers</Text>
                 <View style={styles.inputWrap}>
-                  <Ionicons name="people-outline" size={16} color={Colors.textSecondary} style={styles.inputIcon} />
+                  <Ionicons name="person-outline" size={16} color="#64748B" style={styles.inputIcon} />
                   <TextInput style={styles.input} value={passengers} onChangeText={setPassengers} keyboardType="numeric" />
                 </View>
               </View>
               <View style={styles.halfWrap}>
                 <Text style={styles.fieldLabel}>Luggage (kg)</Text>
                 <View style={styles.inputWrap}>
-                  <Ionicons name="cube-outline" size={16} color={Colors.textSecondary} style={styles.inputIcon} />
+                  <Ionicons name="cube-outline" size={16} color="#64748B" style={styles.inputIcon} />
                   <TextInput style={styles.input} value={luggage} onChangeText={setLuggage} keyboardType="numeric" />
                 </View>
               </View>
             </View>
-          </View>
+          </GlassCard>
 
-          {/* AI Tip */}
+          {/* AI Info Tip */}
           <View style={styles.aiTip}>
-            <Text style={styles.aiTipIcon}>🤖</Text>
+            <Ionicons name="sparkles" size={20} color="#38BDF8" />
             <Text style={styles.aiTipText}>
-              AI will compute real distance via geocoding, estimate fuel cost, calculate vehicle readiness from your actual health stats, and generate personalised trip recommendations.
+              AeroTwin AI evaluates real-time location geocoding, live weather, powertrain telemetry, and fuel costs to generate custom route recommendations.
             </Text>
           </View>
 
-          <GradientButton
-            title={loading ? 'Analyzing…' : 'Analyze Trip with AI'}
+          <TouchableOpacity
+            style={styles.analyzeBtnWrap}
             onPress={handleAnalyze}
-            loading={loading}
             disabled={!to.trim() || !from.trim() || loading || vehicles.length === 0}
-            icon="🤖"
-            size="lg"
-            style={styles.analyzeBtn}
-          />
+            activeOpacity={0.85}
+          >
+            <LinearGradient
+              colors={(!to.trim() || !from.trim() || loading) ? ['#94A3B8', '#64748B'] : ['#0284C7', '#2563EB']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.analyzeGradient}
+            >
+              <Text style={styles.analyzeBtnText}>
+                {loading ? 'Analyzing Route...' : 'Run AI Trip Analysis'}
+              </Text>
+              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+            </LinearGradient>
+          </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -222,43 +248,225 @@ export default function TripPlannerScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  header: { paddingHorizontal: 20, paddingTop: 54, paddingBottom: 16 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  backBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  title: { ...Typography.h3, color: Colors.textPrimary },
-  subtitle: { ...Typography.caption, color: Colors.textSecondary },
-  scroll: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40 },
-  errorBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#ef444415', borderWidth: 1, borderColor: '#ef444440',
-    borderRadius: Radius.md, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 14,
+  container: {
+    flex: 1,
+    backgroundColor: '#050811',
   },
-  errorText: { flex: 1, color: '#ef4444', fontSize: 13, fontWeight: '500' },
-  card: { backgroundColor: Colors.card, borderRadius: Radius.xl, padding: 16, borderWidth: 1, borderColor: Colors.glassBorder, marginBottom: 14 },
-  cardTitle: { ...Typography.h4, color: Colors.primary, marginBottom: 14 },
-  fieldLabel: { ...Typography.captionBold, color: Colors.textSecondary, marginBottom: 8, marginTop: 4 },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.cardDark, borderRadius: Radius.lg, paddingHorizontal: 14, paddingVertical: 13, borderWidth: 1, borderColor: Colors.glassBorder, marginBottom: 6 },
-  inputIcon: { marginRight: 10 },
-  input: { flex: 1, ...Typography.body, color: Colors.textPrimary },
-  routeDivider: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 4 },
-  routeLine: { flex: 1, height: 1, backgroundColor: Colors.divider },
-  rowInputs: { flexDirection: 'row', gap: 10 },
-  halfWrap: { flex: 1 },
-  vehicleOption: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.glassBorder, marginBottom: 10, backgroundColor: Colors.cardDark },
-  vehicleOptionActive: { borderColor: Colors.primary, backgroundColor: Colors.primary + '11' },
-  vehicleOptionEmoji: { fontSize: 26, marginRight: 12 },
-  vehicleOptionInfo: { flex: 1 },
-  vehicleOptionName: { ...Typography.bodyBold, color: Colors.textPrimary },
-  vehicleOptionSub: { ...Typography.tiny, color: Colors.textSecondary, marginTop: 2 },
-  radioOuter: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: Colors.textMuted, alignItems: 'center', justifyContent: 'center' },
-  radioOuterActive: { borderColor: Colors.primary },
-  radioInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.primary },
-  noVehicle: { alignItems: 'center', padding: 16 },
-  noVehicleText: { ...Typography.caption, color: Colors.textSecondary, marginBottom: 8 },
-  noVehicleLink: { ...Typography.captionBold, color: Colors.primary },
-  aiTip: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, backgroundColor: Colors.primary + '15', borderRadius: Radius.lg, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: Colors.primary + '33' },
-  aiTipIcon: { fontSize: 22 },
-  aiTipText: { flex: 1, ...Typography.caption, color: Colors.textSecondary, lineHeight: 18 },
-  analyzeBtn: { marginBottom: 20 },
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'web' ? 20 : 45,
+    paddingBottom: 12,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#0D1526',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#F8FAFC',
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: '#64748B',
+  },
+  scroll: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 40,
+    maxWidth: 640,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 14,
+  },
+  errorText: {
+    flex: 1,
+    color: '#F87171',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  card: {
+    marginBottom: 14,
+    padding: 16,
+  },
+  cardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#F8FAFC',
+  },
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#CBD5E1',
+    marginBottom: 6,
+  },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#050811',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 46,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+  },
+  inputIcon: {
+    marginRight: 10,
+  },
+  input: {
+    flex: 1,
+    fontSize: 14,
+    color: '#F8FAFC',
+    fontWeight: '500',
+    outlineStyle: 'none',
+  } as any,
+  routeDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginVertical: 8,
+  },
+  routeLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#E2E8F0',
+  },
+  swapBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(14, 165, 233, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.34)',
+  },
+  rowInputs: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  halfWrap: {
+    flex: 1,
+  },
+  vehicleOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+    marginBottom: 8,
+    backgroundColor: '#050811',
+  },
+  vehicleOptionActive: {
+    borderColor: '#0284C7',
+    backgroundColor: 'rgba(14, 165, 233, 0.14)',
+  },
+  vehicleIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#0D1526',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+  },
+  vehicleOptionInfo: {
+    flex: 1,
+  },
+  vehicleOptionName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#F8FAFC',
+  },
+  vehicleOptionSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  noVehicle: {
+    alignItems: 'center',
+    padding: 16,
+  },
+  noVehicleText: {
+    fontSize: 13,
+    color: '#64748B',
+  },
+  noVehicleLink: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#38BDF8',
+    marginTop: 4,
+  },
+  aiTip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(14, 165, 233, 0.14)',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.34)',
+  },
+  aiTipText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#38BDF8',
+    lineHeight: 18,
+  },
+  analyzeBtnWrap: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 4,
+    marginBottom: 20,
+  },
+  analyzeGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 48,
+    gap: 8,
+  },
+  analyzeBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });

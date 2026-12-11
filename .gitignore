@@ -45,3 +45,9 @@ query
 # generated native folders
 /ios
 /android
+
+# QA temporary locks, duplicate reports & Python cache
+~$*.xlsx
+tests/reports/AeroTwin_QA_Analysis_Report_*.xlsx
+**/__pycache__/
+*.pyc

@@ -5,13 +5,15 @@ export interface ITrip extends Document {
   to: string;
   date: string;
   time?: string;
-  distance?: number;
+  distance?: any;
   duration?: string;
-  fuelCost?: number;
+  fuelCost?: any;
+  cost?: string;
   vehicle: string;
   score: number;
   status: string;
   weather?: string;
+  routeSelected?: string;
   userId: mongoose.Types.ObjectId;
 }
 
@@ -20,13 +22,15 @@ const TripSchema: Schema = new Schema({
   to: { type: String, required: true },
   date: { type: String, required: true },
   time: { type: String },
-  distance: { type: Number },
+  distance: { type: Schema.Types.Mixed },
   duration: { type: String },
-  fuelCost: { type: Number },
-  vehicle: { type: String, required: true },
-  score: { type: Number, required: true },
+  fuelCost: { type: Schema.Types.Mixed },
+  cost: { type: String },
+  vehicle: { type: String, default: 'My Vehicle' },
+  score: { type: Number, default: 85 },
   status: { type: String, default: 'Planned' },
   weather: { type: String },
+  routeSelected: { type: String },
   userId: { type: Schema.Types.ObjectId, ref: 'User' },
 });
 

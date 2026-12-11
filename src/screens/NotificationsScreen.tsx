@@ -1,153 +1,97 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, ActivityIndicator,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Platform, ActivityIndicator, RefreshControl,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Radius, Typography } from '../theme';
 import GlassCard from '../components/GlassCard';
 import { apiService } from '../services/api';
-
-const TYPE_CONFIG: Record<string, { color: string; bg: string }> = {
-  warning: { color: Colors.warning, bg: Colors.warning + '20' },
-  info: { color: Colors.secondary, bg: Colors.secondary + '20' },
-  success: { color: Colors.success, bg: Colors.success + '20' },
-  danger: { color: Colors.danger, bg: Colors.danger + '20' },
-};
+import { useSafeTop } from '../utils/layout';
 
 export default function NotificationsScreen({ navigation }: any) {
+  const safeTop = useSafeTop(8);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const vehicles = await apiService.getVehicles();
-        const list: any[] = [];
-
-        if (vehicles.length > 0) {
-          vehicles.forEach((v: any) => {
-            if (v.overallHealth < 75 || v.brakeHealth < 75) {
-              list.push({
-                id: `warn-${v._id}`,
-                type: 'danger',
-                icon: '⚠️',
-                title: `${v.name} Diagnostic Alert`,
-                message: `Component health is at ${v.overallHealth}%. Immediate service recommended.`,
-                time: 'Just now',
-                read: false,
-              });
-            }
-            if (v.insuranceExpiry) {
-              list.push({
-                id: `ins-${v._id}`,
-                type: 'warning',
-                icon: '🛡️',
-                title: 'Insurance Renewal',
-                message: `Insurance for ${v.name} (${v.plateNumber || 'Reg'}) expires on ${v.insuranceExpiry}.`,
-                time: 'Today',
-                read: false,
-              });
-            }
-          });
-        }
-
-        // Add system notifications
-        list.push(
-          {
-            id: 'sys-1',
-            type: 'info',
-            icon: '🤖',
-            title: 'AeroTwin AI Diagnostic Sync',
-            message: 'All telemetry telemetry links updated with MongoDB backend live state.',
-            time: '1h ago',
-            read: true,
-          },
-          {
-            id: 'sys-2',
-            type: 'success',
-            icon: '✅',
-            title: 'Vehicle Fleet Operational',
-            message: `${vehicles.length} vehicle(s) connected to live digital twin engine.`,
-            time: '2h ago',
-            read: true,
-          }
-        );
-
-        setNotifications(list);
-      } catch {
-        setNotifications([
-          {
-            id: 'sys-1',
-            type: 'info',
-            icon: '🤖',
-            title: 'AeroTwin AI Active',
-            message: 'System active. Add vehicles in your garage to receive live health alerts.',
-            time: 'Just now',
-            read: false,
-          },
-        ]);
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const loadNotifications = useCallback(async (isRefresh = false) => {
+    try {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      const data = await apiService.getNotifications();
+      setNotifications(data || []);
+    } catch (err) {
+      console.error('Notifications fetch error:', err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
 
-  const handleMarkAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-  };
-
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  useFocusEffect(
+    useCallback(() => {
+      loadNotifications();
+    }, [loadNotifications])
+  );
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
-      <LinearGradient colors={[Colors.background, Colors.backgroundSecondary]} style={styles.header}>
+      <StatusBar barStyle="light-content" backgroundColor="#050811" />
+
+      <View style={[styles.header, { paddingTop: safeTop }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
+          <Ionicons name="arrow-back" size={20} color="#F8FAFC" />
         </TouchableOpacity>
-        <Text style={styles.title}>Notifications</Text>
-        <TouchableOpacity onPress={handleMarkAllRead}>
-          <Text style={styles.markAll}>Mark all read</Text>
-        </TouchableOpacity>
-      </LinearGradient>
+        <View style={{ flex: 1, marginLeft: 12 }}>
+          <Text style={styles.title}>System Alerts & Notifications</Text>
+          <Text style={styles.subtitle}>Live telemetry, renewal & maintenance alerts</Text>
+        </View>
+      </View>
 
       {loading ? (
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color="#38BDF8" />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <View style={styles.categoryLabel}>
-            <Text style={styles.categoryText}>
-              {unreadCount > 0 ? `New · ${unreadCount} unread` : 'All caught up'}
-            </Text>
-          </View>
-
-          {notifications.map((notif) => {
-            const cfg = TYPE_CONFIG[notif.type] || TYPE_CONFIG.info;
-            return (
-              <GlassCard key={notif.id} style={[styles.notifCard, !notif.read ? styles.unread : undefined]} padding={14}>
-                <View style={styles.notifRow}>
-                  <View style={[styles.iconWrap, { backgroundColor: cfg.bg }]}>
-                    <Text style={styles.icon}>{notif.icon}</Text>
-                  </View>
-                  <View style={styles.content}>
-                    <View style={styles.titleRow}>
-                      <Text style={styles.notifTitle}>{notif.title}</Text>
-                      {!notif.read && <View style={styles.unreadDot} />}
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadNotifications(true)} tintColor="#0284C7" />}
+        >
+          {notifications.length === 0 ? (
+            <GlassCard style={styles.emptyCard} padding={24}>
+              <Ionicons name="notifications-off-outline" size={40} color="#94A3B8" />
+              <Text style={styles.emptyTitle}>All Clear!</Text>
+              <Text style={styles.emptySub}>No pending maintenance, expiry, or health alerts right now.</Text>
+            </GlassCard>
+          ) : (
+            notifications.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                activeOpacity={item.screen ? 0.8 : 1}
+                onPress={() => item.screen && navigation.navigate(item.screen)}
+              >
+                <GlassCard style={[styles.card, item.unread && styles.cardUnread]} padding={16}>
+                  <View style={styles.row}>
+                    <View style={[styles.iconWrap, item.type === 'warning' ? styles.iconWarning : item.type === 'success' ? styles.iconSuccess : styles.iconInfo]}>
+                      <Ionicons
+                        name={item.icon as any}
+                        size={18}
+                        color={item.type === 'warning' ? '#DC2626' : item.type === 'success' ? '#10B981' : '#0284C7'}
+                      />
                     </View>
-                    <Text style={styles.message}>{notif.message}</Text>
-                    <Text style={styles.time}>{notif.time}</Text>
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.titleRow}>
+                        <Text style={styles.itemTitle}>{item.title}</Text>
+                        <Text style={styles.itemTime}>{item.time}</Text>
+                      </View>
+                      <Text style={styles.itemDesc}>{item.desc}</Text>
+                    </View>
                   </View>
-                </View>
-              </GlassCard>
-            );
-          })}
-
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>You're all caught up! 🎉</Text>
-          </View>
+                </GlassCard>
+              </TouchableOpacity>
+            ))
+          )}
         </ScrollView>
       )}
     </View>
@@ -155,28 +99,111 @@ export default function NotificationsScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 20, paddingTop: 54, paddingBottom: 16,
+  container: {
+    flex: 1,
+    backgroundColor: '#050811',
   },
-  backBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  title: { ...Typography.h3, color: Colors.textPrimary },
-  markAll: { ...Typography.captionBold, color: Colors.primary },
-  scroll: { paddingHorizontal: 20, paddingBottom: 100 },
-  categoryLabel: { marginBottom: 12, marginTop: 4 },
-  categoryText: { ...Typography.captionBold, color: Colors.textSecondary },
-  notifCard: { marginBottom: 10 },
-  unread: { borderColor: Colors.primary + '33' },
-  notifRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  iconWrap: { width: 44, height: 44, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
-  icon: { fontSize: 20 },
-  content: { flex: 1 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
-  notifTitle: { ...Typography.bodyBold, color: Colors.textPrimary, flex: 1 },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.primary },
-  message: { ...Typography.caption, color: Colors.textSecondary, lineHeight: 18, marginBottom: 4 },
-  time: { ...Typography.tiny, color: Colors.textMuted },
-  footer: { alignItems: 'center', marginTop: 20, marginBottom: 20 },
-  footerText: { ...Typography.caption, color: Colors.textMuted },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'web' ? 20 : 45,
+    paddingBottom: 14,
+    backgroundColor: '#0D1526',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(148, 163, 184, 0.16)',
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#050811',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#F8FAFC',
+  },
+  subtitle: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scroll: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 40,
+    maxWidth: 640,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  emptyCard: {
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#F8FAFC',
+    marginTop: 10,
+  },
+  emptySub: {
+    fontSize: 12,
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  card: {
+    marginBottom: 10,
+  },
+  cardUnread: {
+    borderColor: 'rgba(56, 189, 248, 0.34)',
+    backgroundColor: 'rgba(14, 165, 233, 0.14)',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  iconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconWarning: { backgroundColor: 'rgba(239, 68, 68, 0.14)' },
+  iconSuccess: { backgroundColor: 'rgba(16, 185, 129, 0.14)' },
+  iconInfo: { backgroundColor: 'rgba(14, 165, 233, 0.14)' },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  itemTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#F8FAFC',
+    flex: 1,
+    paddingRight: 8,
+  },
+  itemTime: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  itemDesc: {
+    fontSize: 12,
+    color: '#94A3B8',
+    lineHeight: 18,
+  },
 });

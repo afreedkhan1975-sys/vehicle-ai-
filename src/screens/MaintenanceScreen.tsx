@@ -1,292 +1,496 @@
 import React, { useState, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, ActivityIndicator, RefreshControl, Alert, Platform
+  View, Text, StyleSheet, ScrollView, TouchableOpacity,
+  StatusBar, ActivityIndicator, Modal, TextInput, Platform, Alert,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Radius, Typography } from '../theme';
 import GlassCard from '../components/GlassCard';
 import { apiService } from '../services/api';
+import { useSafeTop } from '../utils/layout';
 
-const FILTERS = ['All', 'High', 'Medium', 'Low'];
+const getDefaultDueDate = () => new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
 
 export default function MaintenanceScreen({ navigation }: any) {
-  const [filter, setFilter] = useState('All');
+  const safeTop = useSafeTop(8);
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [vehicles, setVehicles] = useState<any[]>([]);
 
-  const loadMaintenance = useCallback(async (isRefresh = false) => {
+  // Modal State for New Maintenance
+  const [modalVisible, setModalVisible] = useState(false);
+  const [title, setTitle] = useState('');
+  const [selectedVehicleName, setSelectedVehicleName] = useState('');
+  const [priority, setPriority] = useState('Medium');
+  const [dueDate, setDueDate] = useState(getDefaultDueDate);
+  const [estimatedCost, setEstimatedCost] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const loadData = useCallback(async () => {
     try {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
-      const data = await apiService.getMaintenance();
-      setItems(data || []);
+      setLoading(true);
+      const [m, v] = await Promise.all([
+        apiService.getMaintenance(),
+        apiService.getVehicles(),
+      ]);
+      setItems(m || []);
+      setVehicles(v || []);
+      if (v.length > 0) setSelectedVehicleName((prev) => prev || v[0].name || `${v[0].brand} ${v[0].model}`);
     } catch (err) {
-      console.error('Failed to load maintenance:', err);
+      console.error('Maintenance fetch error:', err);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
-      loadMaintenance();
-    }, [loadMaintenance])
+      loadData();
+    }, [loadData])
   );
 
-  const filtered =
-    filter === 'All'
-      ? items
-      : items.filter((m) => m.priority === filter);
-
-  const getPriorityColor = (priority: string) => {
-    if (priority === 'High') return Colors.danger;
-    if (priority === 'Medium') return Colors.warning;
-    return Colors.success;
-  };
-
-  const totalCost = items.reduce(
-    (acc, m) => acc + (m.estimatedCost || 0),
-    0
-  );
-
-  if (loading) {
-    return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-      </View>
-    );
-  }
-
-  const handleAddMaintenance = () => {
-    const saveRecord = async (typeStr: string, costStr: string) => {
-      const type = typeStr.trim();
-      const cost = parseInt(costStr || '1500', 10) || 1500;
-      const vehicles = await apiService.getVehicles().catch(() => []);
-      const vName = vehicles.length > 0 ? vehicles[0].name : 'Primary Vehicle';
-      try {
-        setLoading(true);
-        await apiService.createMaintenance({
-          type,
-          vehicle: vName,
-          priority: cost > 3000 ? 'High' : 'Medium',
-          status: 'Pending',
-          dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-          estimatedCost: cost,
-          notes: 'Logged via AeroTwin AI maintenance dashboard.',
-          icon: type.toLowerCase().includes('oil') ? '🛢️' : type.toLowerCase().includes('brake') ? '🔧' : '⚙️',
-        });
-        loadMaintenance();
-        if (Platform.OS === 'web') window.alert('Success: Maintenance record logged successfully!');
-        else Alert.alert('Success', 'Maintenance record logged successfully!');
-      } catch (err: any) {
-        if (Platform.OS === 'web') window.alert(`Error: ${err?.message || 'Failed to log maintenance.'}`);
-        else Alert.alert('Error', err?.message || 'Failed to log maintenance.');
-        setLoading(false);
-      }
-    };
-
-    if (Platform.OS === 'web') {
-      const type = window.prompt('Log New Maintenance:\nEnter Service Type (e.g. Brake Service, Oil Change, Tyre Rotation):', 'Brake Service');
-      if (type && type.trim()) {
-        const costStr = window.prompt(`Enter Estimated Cost (in ₹) for "${type.trim()}":`, '2500');
-        if (costStr !== null) saveRecord(type, costStr);
-      }
-    } else {
-      Alert.prompt(
-        'Log New Maintenance',
-        'Enter Service Type (e.g. Brake Service, Oil Change, Tyre Rotation):',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Next: Cost & Priority',
-            onPress: (type?: string) => {
-              if (!type || !type.trim()) return;
-              Alert.prompt(
-                'Maintenance Details',
-                `Enter Estimated Cost (in ₹) for "${type.trim()}":`,
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  {
-                    text: 'Save Log',
-                    onPress: (costStr?: string) => saveRecord(type, costStr || '2500'),
-                  },
-                ],
-                'plain-text',
-                '2500'
-              );
-            },
-          },
-        ],
-        'plain-text',
-        'Brake Service'
-      );
+  const handleCreate = async () => {
+    if (!title.trim()) return;
+    setSubmitting(true);
+    try {
+      await apiService.createMaintenance({
+        title: title.trim(),
+        vehicle: selectedVehicleName || 'Fleet Vehicle',
+        priority,
+        estimatedCost: estimatedCost.trim() ? `₹${estimatedCost.replace(/[^0-9]/g, '')}` : '₹2,500',
+        status: 'Pending',
+        dueDate: dueDate.trim() || getDefaultDueDate(),
+        type: 'Routine',
+      });
+      setTitle('');
+      setEstimatedCost('');
+      setDueDate(getDefaultDueDate());
+      setModalVisible(false);
+      loadData();
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Failed to log service item.';
+      if (Platform.OS === 'web') window.alert(msg);
+      else Alert.alert('Error', msg);
+    } finally {
+      setSubmitting(false);
     }
   };
 
+  const handleMarkDone = async (item: any) => {
+    const id = item._id || item.id;
+    if (!id) return;
+    try {
+      await apiService.updateMaintenance(id, { status: 'Completed' });
+      loadData();
+    } catch {
+      if (Platform.OS === 'web') window.alert('Could not update maintenance status.');
+      else Alert.alert('Error', 'Could not update maintenance status.');
+    }
+  };
+
+  const handleDeleteItem = async (item: any) => {
+    const id = item._id || item.id;
+    if (!id) return;
+    try {
+      await apiService.deleteMaintenance(id);
+      setItems((prev) => prev.filter((x) => (x._id || x.id) !== id));
+    } catch {
+      if (Platform.OS === 'web') window.alert('Could not delete maintenance item.');
+      else Alert.alert('Error', 'Could not delete maintenance item.');
+    }
+  };
+
+  const highPriority = items.filter((i) => i.priority === 'High' && i.status !== 'Completed');
+  const routine = items.filter((i) => i.priority !== 'High' && i.status !== 'Completed');
+  const completed = items.filter((i) => i.status === 'Completed');
+
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={Colors.background} />
+      <StatusBar barStyle="light-content" backgroundColor="#050811" />
 
-      <LinearGradient colors={[Colors.background, Colors.backgroundSecondary]} style={styles.header}>
-        <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <View>
-            <Text style={styles.title}>🔧 Maintenance</Text>
-            <Text style={styles.subtitle}>{items.length} items pending</Text>
-          </View>
-          <TouchableOpacity style={styles.addLogBtn} onPress={handleAddMaintenance}>
-            <Ionicons name="add" size={20} color={Colors.primary} />
-          </TouchableOpacity>
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: safeTop }]}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <Ionicons name="arrow-back" size={20} color="#F8FAFC" />
+        </TouchableOpacity>
+        <View style={{ flex: 1, marginLeft: 12 }}>
+          <Text style={styles.title}>Service & Maintenance</Text>
+          <Text style={styles.subtitle}>{items.length} active service items logged</Text>
         </View>
+        <TouchableOpacity style={styles.addBtn} onPress={() => setModalVisible(true)}>
+          <Ionicons name="add" size={18} color="#FFFFFF" />
+          <Text style={styles.addBtnText}>Log Service</Text>
+        </TouchableOpacity>
+      </View>
 
-        {/* Cost summary */}
-        <View style={styles.costCard}>
-          <View style={styles.costItem}>
-            <Text style={styles.costIcon}>🔴</Text>
-            <Text style={[styles.costCount, { color: Colors.danger }]}>
-              {items.filter((m) => m.priority === 'High').length}
-            </Text>
-            <Text style={styles.costLabel}>High Priority</Text>
-          </View>
-          <View style={styles.costDivider} />
-          <View style={styles.costItem}>
-            <Text style={styles.costIcon}>🟡</Text>
-            <Text style={[styles.costCount, { color: Colors.warning }]}>
-              {items.filter((m) => m.priority === 'Medium').length}
-            </Text>
-            <Text style={styles.costLabel}>Medium</Text>
-          </View>
-          <View style={styles.costDivider} />
-          <View style={styles.costItem}>
-            <Text style={styles.costIcon}>💰</Text>
-            <Text style={[styles.costCount, { color: Colors.primary }]}>
-              ₹{totalCost.toLocaleString()}
-            </Text>
-            <Text style={styles.costLabel}>Est. Cost</Text>
-          </View>
+      {loading ? (
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator size="large" color="#38BDF8" />
         </View>
+      ) : (
+        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
 
-        {/* Filter tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
-          {FILTERS.map((f) => (
-            <TouchableOpacity
-              key={f}
-              style={[styles.filterPill, filter === f && styles.filterPillActive]}
-              onPress={() => setFilter(f)}
-            >
-              <Text style={[styles.filterText, filter === f && styles.filterTextActive]}>{f}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </LinearGradient>
-
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {filtered.map((item) => {
-          const color = getPriorityColor(item.priority);
-          return (
-            <GlassCard key={item._id || item.id} style={styles.card} padding={16}>
-              <View style={styles.cardTop}>
-                <View style={[styles.iconWrap, { backgroundColor: color + '20' }]}>
-                  <Text style={styles.icon}>{item.icon || '🔧'}</Text>
-                </View>
-                <View style={styles.cardInfo}>
-                  <Text style={styles.type}>{item.type}</Text>
-                  <Text style={styles.vehicle}>{item.vehicle}</Text>
-                  <Text style={styles.dueDate}>📅 Due: {item.dueDate}</Text>
-                </View>
-                <View style={styles.cardRight}>
-                  <View style={[styles.priorityBadge, { backgroundColor: color + '20', borderColor: color }]}>
-                    <Text style={[styles.priorityText, { color }]}>{item.priority}</Text>
+          {/* Priority Alerts */}
+          {highPriority.length > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>High Priority Service Alerts</Text>
+              {highPriority.map((item, idx) => (
+                <GlassCard key={idx} style={styles.alertCard} padding={16}>
+                  <View style={styles.itemHeader}>
+                    <View style={styles.alertIconWrap}>
+                      <Ionicons name="warning-outline" size={18} color="#F87171" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.itemTitle}>{item.title || item.type}</Text>
+                      <Text style={styles.itemSub}>{item.vehicle} · Due {item.dueDate}</Text>
+                    </View>
+                    <Text style={styles.itemCost}>{item.cost || `₹${item.estimatedCost}`}</Text>
                   </View>
-                  <Text style={styles.cost}>₹{item.estimatedCost?.toLocaleString()}</Text>
-                </View>
-              </View>
+                  <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 10 }}>
+                    <TouchableOpacity onPress={() => handleMarkDone(item)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: 'rgba(16, 185, 129, 0.14)', borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.35)' }}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#34D399' }}>Mark Done</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => handleDeleteItem(item)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: '#0D1526', borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.35)' }}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#F87171' }}>Remove</Text>
+                    </TouchableOpacity>
+                  </View>
+                </GlassCard>
+              ))}
+            </View>
+          )}
 
-              {(item as any).notes ? (
-                <View style={styles.notesRow}>
-                  <Ionicons name="information-circle-outline" size={14} color={Colors.textMuted} />
-                  <Text style={styles.notes}> {(item as any).notes}</Text>
-                </View>
-              ) : null}
-
-              <TouchableOpacity style={[styles.actionBtn, { borderColor: color + '44' }]}>
-                <LinearGradient colors={[color + '22', color + '11']} style={styles.actionBtnGrad}>
-                  <Text style={[styles.actionBtnText, { color }]}>📅 Schedule Service</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-            </GlassCard>
-          );
-        })}
-
-        {filtered.length === 0 && (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>✅</Text>
-            <Text style={styles.emptyTitle}>All Clear!</Text>
-            <Text style={styles.emptySubtitle}>No {filter} priority items pending.</Text>
+          {/* Routine Maintenance List */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Scheduled Maintenance</Text>
+            {routine.length > 0 ? (
+              routine.map((item, idx) => (
+                <GlassCard key={item._id || idx} style={styles.itemCard} padding={16}>
+                  <View style={styles.itemHeader}>
+                    <View style={styles.itemIconWrap}>
+                      <Ionicons name="construct-outline" size={18} color="#38BDF8" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.itemTitle}>{item.title || item.type}</Text>
+                      <Text style={styles.itemSub}>{item.vehicle} · Due {item.dueDate}</Text>
+                    </View>
+                    <Text style={styles.itemCost}>{item.cost || `₹${item.estimatedCost}`}</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 10 }}>
+                    <TouchableOpacity onPress={() => handleMarkDone(item)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: 'rgba(16, 185, 129, 0.14)', borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.35)' }}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#34D399' }}>Mark Done</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => handleDeleteItem(item)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: 'rgba(239, 68, 68, 0.14)', borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.35)' }}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#F87171' }}>Remove</Text>
+                    </TouchableOpacity>
+                  </View>
+                </GlassCard>
+              ))
+            ) : (
+              <GlassCard style={styles.emptyCard} padding={20}>
+                <Text style={styles.emptyText}>No routine maintenance scheduled.</Text>
+              </GlassCard>
+            )}
           </View>
-        )}
 
-        <View style={{ height: 100 }} />
-      </ScrollView>
+          {completed.length > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Completed Service History</Text>
+              {completed.map((item, idx) => (
+                <GlassCard key={item._id || idx} style={styles.itemCard} padding={14}>
+                  <View style={styles.itemHeader}>
+                    <View style={[styles.itemIconWrap, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
+                      <Ionicons name="checkmark-done" size={18} color="#10B981" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.itemTitle}>{item.title || item.type}</Text>
+                      <Text style={styles.itemSub}>{item.vehicle} · Completed</Text>
+                    </View>
+                    <TouchableOpacity onPress={() => handleDeleteItem(item)}>
+                      <Ionicons name="trash-outline" size={16} color="#94A3B8" />
+                    </TouchableOpacity>
+                  </View>
+                </GlassCard>
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      )}
+
+      {/* Modal for adding service */}
+      <Modal visible={modalVisible} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Log Maintenance Requirement</Text>
+
+            <Text style={styles.fieldLabel}>Service Title</Text>
+            <TextInput
+              style={styles.input}
+              value={title}
+              onChangeText={setTitle}
+              placeholder="e.g. Brake Pad Replacement"
+              placeholderTextColor="#64748B"
+            />
+
+            <Text style={styles.fieldLabel}>Vehicle</Text>
+            {vehicles.length > 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+                {vehicles.map((v) => {
+                  const vLabel = v.name || `${v.brand} ${v.model}`;
+                  const active = selectedVehicleName === vLabel;
+                  return (
+                    <TouchableOpacity
+                      key={v._id || vLabel}
+                      onPress={() => setSelectedVehicleName(vLabel)}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 16,
+                        marginRight: 8,
+                        backgroundColor: active ? '#0284C7' : '#F1F5F9',
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFFFFF' : '#475569' }}>{vLabel}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+
+            <Text style={styles.fieldLabel}>Priority</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              {['High', 'Medium', 'Low'].map((p) => (
+                <TouchableOpacity
+                  key={p}
+                  onPress={() => setPriority(p)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 8,
+                    alignItems: 'center',
+                    borderRadius: 8,
+                    backgroundColor: priority === p ? '#0284C7' : '#F1F5F9',
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: priority === p ? '#FFFFFF' : '#475569' }}>{p}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.fieldLabel}>Due Date (YYYY-MM-DD)</Text>
+            <TextInput
+              style={styles.input}
+              value={dueDate}
+              onChangeText={setDueDate}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor="#64748B"
+            />
+
+            <Text style={styles.fieldLabel}>Estimated Cost (₹)</Text>
+            <TextInput
+              style={styles.input}
+              value={estimatedCost}
+              onChangeText={setEstimatedCost}
+              placeholder="e.g. 3500"
+              placeholderTextColor="#64748B"
+              keyboardType="numeric"
+            />
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.saveBtn} onPress={handleCreate} disabled={submitting}>
+                <Text style={styles.saveBtnText}>{submitting ? 'Saving...' : 'Log Service'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  header: { paddingTop: 54, paddingHorizontal: 20, paddingBottom: 16 },
-  headerRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16,
+  container: {
+    flex: 1,
+    backgroundColor: '#050811',
   },
-  backBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  addLogBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: Colors.primary + '22', borderWidth: 1, borderColor: Colors.primary + '55', alignItems: 'center', justifyContent: 'center' },
-  title: { ...Typography.h3, color: Colors.textPrimary },
-  subtitle: { ...Typography.caption, color: Colors.textSecondary, marginTop: 2 },
-  costCard: {
-    flexDirection: 'row', backgroundColor: Colors.card, borderRadius: Radius.xl,
-    padding: 16, borderWidth: 1, borderColor: Colors.glassBorder,
-    justifyContent: 'space-around', marginBottom: 14,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'web' ? 20 : 45,
+    paddingBottom: 14,
+    backgroundColor: '#0D1526',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(148, 163, 184, 0.16)',
   },
-  costItem: { alignItems: 'center' },
-  costIcon: { fontSize: 18, marginBottom: 4 },
-  costCount: { fontSize: 18, fontWeight: '800' },
-  costLabel: { ...Typography.tiny, color: Colors.textSecondary, marginTop: 2 },
-  costDivider: { width: 1, backgroundColor: Colors.glassBorder },
-  filterScroll: { flexGrow: 0 },
-  filterPill: {
-    paddingHorizontal: 16, paddingVertical: 7, borderRadius: Radius.full,
-    borderWidth: 1, borderColor: Colors.glassBorder,
-    backgroundColor: Colors.cardDark, marginRight: 8,
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#050811',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  filterPillActive: { backgroundColor: Colors.primary + '22', borderColor: Colors.primary },
-  filterText: { ...Typography.caption, color: Colors.textSecondary, fontWeight: '600' },
-  filterTextActive: { color: Colors.primary, fontWeight: '700' },
-  scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 100 },
-  card: { marginBottom: 12 },
-  cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 10 },
-  iconWrap: { width: 48, height: 48, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
-  icon: { fontSize: 24 },
-  cardInfo: { flex: 1 },
-  type: { ...Typography.bodyBold, color: Colors.textPrimary },
-  vehicle: { ...Typography.caption, color: Colors.textSecondary, marginTop: 2 },
-  dueDate: { ...Typography.tiny, color: Colors.textMuted, marginTop: 4 },
-  cardRight: { alignItems: 'flex-end', gap: 6 },
-  priorityBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full, borderWidth: 1 },
-  priorityText: { fontSize: 11, fontWeight: '700' },
-  cost: { ...Typography.bodyBold, color: Colors.primary },
-  notesRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  notes: { ...Typography.tiny, color: Colors.textMuted, flex: 1 },
-  actionBtn: { borderRadius: Radius.lg, overflow: 'hidden', borderWidth: 1 },
-  actionBtnGrad: { paddingVertical: 10, alignItems: 'center' },
-  actionBtnText: { fontSize: 13, fontWeight: '700' },
-  emptyState: { alignItems: 'center', paddingTop: 60 },
-  emptyIcon: { fontSize: 48, marginBottom: 12 },
-  emptyTitle: { ...Typography.h3, color: Colors.textPrimary },
-  emptySubtitle: { ...Typography.caption, color: Colors.textSecondary, marginTop: 6 },
+  title: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#F8FAFC',
+  },
+  subtitle: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0284C7',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    gap: 4,
+  },
+  addBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  scroll: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 40,
+    maxWidth: 640,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  section: {
+    marginBottom: 20,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#F8FAFC',
+    marginBottom: 10,
+  },
+  alertCard: {
+    marginBottom: 10,
+    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+  },
+  alertIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  itemCard: {
+    marginBottom: 10,
+  },
+  itemHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  itemIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: 'rgba(14, 165, 233, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  itemTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#F8FAFC',
+  },
+  itemSub: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  itemCost: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#38BDF8',
+  },
+  emptyCard: {
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 13,
+    color: '#64748B',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.4)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: '#0D1526',
+    borderRadius: 20,
+    padding: 20,
+    maxWidth: 440,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#F8FAFC',
+    marginBottom: 16,
+  },
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#CBD5E1',
+    marginBottom: 6,
+  },
+  input: {
+    backgroundColor: '#050811',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    height: 44,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+    marginBottom: 14,
+    fontSize: 14,
+    outlineStyle: 'none',
+  } as any,
+  modalActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 8,
+  },
+  cancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+  },
+  cancelBtnText: {
+    fontSize: 14,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  saveBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderRadius: 10,
+    backgroundColor: '#0284C7',
+  },
+  saveBtnText: {
+    fontSize: 14,
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
 });

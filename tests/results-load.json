@@ -1,0 +1,134 @@
+{
+  "generatedAt": "2026-12-11T07:04:51.188Z",
+  "virtualUsers": 100,
+  "durationSec": 60.07,
+  "totalRequests": 70259,
+  "successRequests": 70259,
+  "failedRequests": 0,
+  "rps": 1169.62,
+  "responseTimeMs": {
+    "min": 12.6,
+    "avg": 80,
+    "p50": 90.1,
+    "p95": 127.4,
+    "max": 360
+  },
+  "successRatePct": 100,
+  "errorRatePct": 0,
+  "statusCounts": {
+    "200": 70259
+  },
+  "endpoints": [
+    {
+      "endpoint": "GET /api/db-status",
+      "requests": 7024,
+      "rps": 116.93,
+      "minMs": 12.8,
+      "avgMs": 32.8,
+      "p95Ms": 45.1,
+      "maxMs": 81.3,
+      "successRatePct": 100,
+      "errors": 0
+    },
+    {
+      "endpoint": "GET /api/vehicles",
+      "requests": 7033,
+      "rps": 117.08,
+      "minMs": 56.9,
+      "avgMs": 98.6,
+      "p95Ms": 135.1,
+      "maxMs": 262.4,
+      "successRatePct": 100,
+      "errors": 0
+    },
+    {
+      "endpoint": "GET /api/trips",
+      "requests": 7031,
+      "rps": 117.05,
+      "minMs": 45.3,
+      "avgMs": 99.5,
+      "p95Ms": 135.8,
+      "maxMs": 234.1,
+      "successRatePct": 100,
+      "errors": 0
+    },
+    {
+      "endpoint": "GET /api/maintenance",
+      "requests": 7028,
+      "rps": 117,
+      "minMs": 54.1,
+      "avgMs": 100.2,
+      "p95Ms": 134.9,
+      "maxMs": 277.6,
+      "successRatePct": 100,
+      "errors": 0
+    },
+    {
+      "endpoint": "GET /api/scans",
+      "requests": 7025,
+      "rps": 116.95,
+      "minMs": 52.3,
+      "avgMs": 101.2,
+      "p95Ms": 137.7,
+      "maxMs": 264.3,
+      "successRatePct": 100,
+      "errors": 0
+    },
+    {
+      "endpoint": "GET /api/notifications",
+      "requests": 7023,
+      "rps": 116.91,
+      "minMs": 69,
+      "avgMs": 101.9,
+      "p95Ms": 142.6,
+      "maxMs": 360,
+      "successRatePct": 100,
+      "errors": 0
+    },
+    {
+      "endpoint": "GET /api/documents",
+      "requests": 7022,
+      "rps": 116.9,
+      "minMs": 56.8,
+      "avgMs": 100.2,
+      "p95Ms": 134.6,
+      "maxMs": 249.6,
+      "successRatePct": 100,
+      "errors": 0
+    },
+    {
+      "endpoint": "GET /api/auth/me",
+      "requests": 7026,
+      "rps": 116.96,
+      "minMs": 50.4,
+      "avgMs": 99.5,
+      "p95Ms": 133.9,
+      "maxMs": 257.1,
+      "successRatePct": 100,
+      "errors": 0
+    },
+    {
+      "endpoint": "GET /api/location/config",
+      "requests": 7025,
+      "rps": 116.95,
+      "minMs": 13.2,
+      "avgMs": 32.9,
+      "p95Ms": 45.5,
+      "maxMs": 81,
+      "successRatePct": 100,
+      "errors": 0
+    },
+    {
+      "endpoint": "GET /api/stations",
+      "requests": 7022,
+      "rps": 116.9,
+      "minMs": 12.6,
+      "avgMs": 33.1,
+      "p95Ms": 45.7,
+      "maxMs": 81.9,
+      "successRatePct": 100,
+      "errors": 0
+    }
+  ],
+  "passed": true
+}

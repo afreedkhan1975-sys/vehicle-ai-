@@ -1,216 +1,388 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert, Platform } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import React, { useState, useCallback } from 'react';
+import {
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Platform, Image, ActivityIndicator,
+} from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Radius, Typography } from '../theme';
 import GlassCard from '../components/GlassCard';
-import CircularProgress from '../components/CircularProgress';
 import HealthBar from '../components/HealthBar';
 import { apiService } from '../services/api';
+import { useSafeTop } from '../utils/layout';
 
-export default function VehicleDetailScreen({ navigation, route }: any) {
-  const vehicle = route?.params?.vehicle || {
-    name: 'My Tesla Model 3', brand: 'Tesla', model: 'Model 3', year: 2023,
-    fuelType: 'Electric', transmission: 'Automatic', mileage: 18500,
-    batteryHealth: 94, brakeHealth: 88, tyreHealth: 78, engineHealth: 97,
-    overallHealth: 89, status: 'Ready', plateNumber: 'TN 09 AB 1234',
-    rangeKm: 450, insuranceExpiry: '2025-12-31', lastService: '2025-03-15',
-    nextService: '2025-09-15',
-  };
+export default function VehicleDetailScreen({ route, navigation }: any) {
+  const safeTop = useSafeTop(8);
+  const initialVehicle = route?.params?.vehicle || null;
+  const vehicleId = route?.params?.id || initialVehicle?._id || initialVehicle?.id;
+  const [fetchedVehicle, setFetchedVehicle] = useState<any>(initialVehicle);
+  const [loading, setLoading] = useState(!initialVehicle && !!vehicleId);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        try {
+          if (vehicleId) {
+            const data = await apiService.getVehicle(vehicleId);
+            if (active && data) setFetchedVehicle(data);
+          } else {
+            const list = await apiService.getVehicles();
+            if (active && Array.isArray(list) && list.length > 0) setFetchedVehicle(list[0]);
+          }
+        } catch {
+          // Keep initialVehicle if fetch fails
+        } finally {
+          if (active) setLoading(false);
+        }
+      })();
+      return () => {
+        active = false;
+      };
+    }, [vehicleId])
+  );
+
+  if (loading) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#38BDF8" />
+      </View>
+    );
+  }
+
+  const vehicle = fetchedVehicle || initialVehicle;
+  if (!vehicle) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+        <Ionicons name="car-sport-outline" size={44} color="#94A3B8" />
+        <Text style={{ fontSize: 17, fontWeight: '800', color: '#F8FAFC', marginTop: 10 }}>
+          Vehicle Not Found
+        </Text>
+        <TouchableOpacity
+          style={{ marginTop: 14, backgroundColor: '#0284C7', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 }}
+          onPress={() => navigation.navigate('Main')}
+        >
+          <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Return to Fleet</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const isReady = vehicle.status === 'Ready';
+
+  const specs = [
+    { icon: 'speedometer-outline', label: vehicle.fuelType || 'N/A' },
+    { icon: 'options-outline', label: vehicle.transmission || 'Automatic' },
+    { icon: 'navigate-outline', label: `${(vehicle.mileage ?? 0).toLocaleString()} km` },
+    { icon: 'battery-charging-outline', label: `${vehicle.rangeKm ?? 0} km range` },
+  ];
+
+  const healthItems = [
+    { icon: 'hardware-chip-outline', label: 'Engine / Motor', value: vehicle.engineHealth ?? 0, color: '#38BDF8' },
+    { icon: 'battery-charging-outline', label: 'Battery System', value: vehicle.batteryHealth ?? 0, color: '#6366F1' },
+    { icon: 'disc-outline', label: 'Braking System', value: vehicle.brakeHealth ?? 0, color: '#10B981' },
+    { icon: 'aperture-outline', label: 'Tyre Condition', value: vehicle.tyreHealth ?? 0, color: '#F59E0B' },
+  ];
+
+  const serviceInfo = [
+    { icon: 'calendar-outline', label: 'Last Service', value: vehicle.lastService || 'Not recorded', color: '#64748B' },
+    { icon: 'time-outline', label: 'Next Service', value: vehicle.nextService || 'Not scheduled', color: '#F59E0B' },
+    { icon: 'shield-checkmark-outline', label: 'Insurance Expiry', value: vehicle.insuranceExpiry || 'Not recorded', color: '#38BDF8' },
+  ];
+
+  const quickActions = [
+    { icon: 'sparkles-outline', label: 'AI Trip Analyze', screen: 'TripPlanner', color: '#38BDF8' },
+    { icon: 'videocam-outline', label: 'AI Scan', screen: 'Scan', color: '#F87171' },
+    { icon: 'cube-outline', label: 'Live Digital Twin', screen: 'DigitalTwin', color: '#6366F1' },
+    { icon: 'document-lock-outline', label: 'Doc Locker', screen: 'DocumentLocker', color: '#10B981' },
+    { icon: 'construct-outline', label: 'Service Log', screen: 'Maintenance', color: '#8B5CF6' },
+  ];
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
-      <LinearGradient colors={['#0B1220', '#0F1A2E']} style={styles.header}>
-        <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Vehicle Details</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('AddVehicle', { vehicle })}>
-            <Ionicons name="create-outline" size={22} color={Colors.primary} />
-          </TouchableOpacity>
-        </View>
+      <StatusBar barStyle="light-content" backgroundColor="#050811" />
 
-        <View style={styles.heroCard}>
-          <View style={styles.heroLeft}>
-            <Text style={styles.vehicleEmoji}>🚗</Text>
-            <View>
-              <Text style={styles.vehicleName}>{vehicle.name}</Text>
-              <Text style={styles.vehicleSub}>{vehicle.brand} {vehicle.model} · {vehicle.year}</Text>
-              <Text style={styles.plateText}>{vehicle.plateNumber}</Text>
-            </View>
-          </View>
-          <CircularProgress value={vehicle.overallHealth} size={80} fontSize={18} label="Health" />
-        </View>
-
-        <View style={styles.tagRow}>
-          {[
-            { icon: '⛽', label: vehicle.fuelType },
-            { icon: '⚙️', label: vehicle.transmission },
-            { icon: '📍', label: `${vehicle.mileage.toLocaleString()} km` },
-            { icon: '🛣️', label: `${vehicle.rangeKm} km range` },
-          ].map(({ icon, label }) => (
-            <View key={label} style={styles.tag}>
-              <Text style={styles.tagText}>{icon} {label}</Text>
-            </View>
-          ))}
-        </View>
-      </LinearGradient>
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: safeTop }]}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <Ionicons name="arrow-back" size={20} color="#F8FAFC" />
+        </TouchableOpacity>
+        <Text style={styles.title} numberOfLines={1}>{vehicle.name || `${vehicle.brand} ${vehicle.model}`}</Text>
+        <TouchableOpacity style={styles.editBtn} onPress={() => navigation.navigate('AddVehicle', { vehicle })}>
+          <Ionicons name="create-outline" size={18} color="#38BDF8" />
+        </TouchableOpacity>
+      </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Health Metrics */}
-        <GlassCard style={styles.section}>
-          <Text style={styles.sectionTitle}>🏥 Health Metrics</Text>
-          <View style={styles.healthGrid}>
-            {[
-              { icon: '⚙️', label: 'Engine', value: vehicle.engineHealth, color: Colors.success },
-              { icon: '🔋', label: 'Battery', value: vehicle.batteryHealth, color: Colors.secondary },
-              { icon: '🔧', label: 'Brakes', value: vehicle.brakeHealth, color: Colors.primary },
-              { icon: '⚫', label: 'Tyres', value: vehicle.tyreHealth, color: Colors.warning },
-            ].map(({ icon, label, value, color }) => (
-              <View key={label} style={styles.healthCircle}>
-                <CircularProgress value={value} size={72} fontSize={14} color={color} showValue />
-                <Text style={styles.healthLabel}>{icon} {label}</Text>
+        {/* Main Vehicle Hero */}
+        <GlassCard style={styles.heroCard} padding={16}>
+          <View style={styles.heroImageWrap}>
+            <Image
+              source={require('../../assets/hero_car_light.jpg')}
+              style={styles.heroImg}
+              resizeMode="cover"
+            />
+          </View>
+          <View style={styles.heroInfo}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.vehicleName}>{vehicle.name || `${vehicle.brand} ${vehicle.model}`}</Text>
+              <Text style={styles.vehicleSub}>{vehicle.brand} {vehicle.model} · {vehicle.year}</Text>
+              <Text style={styles.vehiclePlate}>{vehicle.plateNumber}</Text>
+            </View>
+            <View style={[styles.statusBadge, { backgroundColor: isReady ? 'rgba(16, 185, 129, 0.14)' : 'rgba(245, 158, 11, 0.14)', borderColor: isReady ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.35)' }]}>
+              <Text style={[styles.statusText, { color: isReady ? '#34D399' : '#FBBF24' }]}>{vehicle.status}</Text>
+            </View>
+          </View>
+
+          {/* Quick Specs */}
+          <View style={styles.specGrid}>
+            {specs.map((spec, i) => (
+              <View key={i} style={styles.specCell}>
+                <Ionicons name={spec.icon as any} size={16} color="#38BDF8" />
+                <Text style={styles.specText}>{spec.label}</Text>
+              </View>
+            ))}
+          </View>
+        </GlassCard>
+
+        {/* Diagnostic Health */}
+        <GlassCard style={styles.sectionCard} padding={18}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="shield-checkmark-outline" size={18} color="#38BDF8" />
+            <Text style={styles.sectionTitle}>System Health Metrics</Text>
+          </View>
+
+          <View style={styles.healthList}>
+            {healthItems.map((item, i) => (
+              <View key={i} style={styles.healthRow}>
+                <View style={styles.healthMeta}>
+                  <Ionicons name={item.icon as any} size={16} color={item.color} style={{ marginRight: 8 }} />
+                  <Text style={styles.healthLabel}>{item.label}</Text>
+                  <Text style={[styles.healthValue, { color: item.color }]}>{item.value}%</Text>
+                </View>
+                <HealthBar value={item.value} color={item.color} height={6} />
               </View>
             ))}
           </View>
         </GlassCard>
 
         {/* Service Info */}
-        <GlassCard style={styles.section}>
-          <Text style={styles.sectionTitle}>🔧 Service Information</Text>
-          {[
-            { icon: '📅', label: 'Last Service', value: vehicle.lastService, color: Colors.textSecondary },
-            { icon: '🗓️', label: 'Next Service', value: vehicle.nextService, color: Colors.warning },
-            { icon: '🛡️', label: 'Insurance Expiry', value: vehicle.insuranceExpiry, color: Colors.primary },
-          ].map(({ icon, label, value, color }) => (
-            <View key={label} style={styles.infoRow}>
-              <Text style={styles.infoIcon}>{icon}</Text>
-              <Text style={styles.infoLabel}>{label}</Text>
-              <Text style={[styles.infoValue, { color }]}>{value}</Text>
+        <GlassCard style={styles.sectionCard} padding={18}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="construct-outline" size={18} color="#38BDF8" />
+            <Text style={styles.sectionTitle}>Service & Compliance</Text>
+          </View>
+
+          {serviceInfo.map((item, i) => (
+            <View key={i} style={styles.infoRow}>
+              <Ionicons name={item.icon as any} size={16} color={item.color} style={{ marginRight: 10 }} />
+              <Text style={styles.infoLabel}>{item.label}</Text>
+              <Text style={[styles.infoValue, { color: item.color }]}>{item.value}</Text>
             </View>
           ))}
         </GlassCard>
 
-        {/* Quick Actions */}
-        <GlassCard style={[styles.section, { marginBottom: 16 }]}>
-          <Text style={styles.sectionTitle}>⚡ Quick Actions</Text>
-          <View style={styles.actionsRow}>
-            {[
-              { icon: '🤖', label: 'AI Analyze', screen: 'TripPlanner', color: Colors.primary },
-              { icon: '🔮', label: 'Digital Twin', screen: 'DigitalTwin', color: Colors.secondary },
-              { icon: '🔧', label: 'Maintenance', screen: 'Maintenance', color: '#8B5CF6' },
-            ].map(({ icon, label, screen, color }) => (
-              <TouchableOpacity
-                key={label}
-                style={[styles.actionBtn, { borderColor: color + '33', backgroundColor: color + '11' }]}
-                onPress={() => navigation.navigate(screen, { vehicle })}
-              >
-                <Text style={styles.actionIcon}>{icon}</Text>
-                <Text style={[styles.actionLabel, { color }]}>{label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </GlassCard>
-
-        {/* Trip Readiness */}
-        <TouchableOpacity onPress={() => navigation.navigate('TripPlanner', { vehicle })} style={{ marginBottom: 16 }}>
-          <LinearGradient colors={[Colors.primary + '22', Colors.primary + '11']} style={styles.readinessBtn}>
-            <Text style={styles.readinessIcon}>🛣️</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.readinessText}>Check Trip Readiness</Text>
-              <Text style={styles.readinessSub}>AI-powered pre-trip analysis</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={Colors.primary} />
-          </LinearGradient>
-        </TouchableOpacity>
-
-        {/* Delete Vehicle Button */}
-        <TouchableOpacity
-          style={styles.deleteBtn}
-          onPress={() => {
-            const vId = vehicle._id || vehicle.id;
-            if (!vId) {
-              navigation.goBack();
-              return;
-            }
-            const executeDelete = async () => {
-              try {
-                await apiService.deleteVehicle(vId);
-                navigation.goBack();
-              } catch (err) {
-                if (Platform.OS === 'web') window.alert('Failed to delete vehicle.');
-                else Alert.alert('Error', 'Failed to delete vehicle');
-              }
-            };
-
-            const msg = `Are you sure you want to delete ${vehicle.name}?`;
-            if (Platform.OS === 'web') {
-              if (window.confirm(`Delete Vehicle\n\n${msg}`)) executeDelete();
-            } else {
-              Alert.alert('Delete Vehicle', msg, [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Delete', style: 'destructive', onPress: executeDelete },
-              ]);
-            }
-          }}
-        >
-          <Ionicons name="trash-outline" size={20} color={Colors.danger} />
-          <Text style={styles.deleteBtnText}>Delete Vehicle</Text>
-        </TouchableOpacity>
+        {/* Quick Operations */}
+        <View style={styles.actionGrid}>
+          {quickActions.map((action, i) => (
+            <TouchableOpacity
+              key={i}
+              style={styles.actionBtn}
+              onPress={() => navigation.navigate(action.screen, { vehicle })}
+              activeOpacity={0.8}
+            >
+              <Ionicons name={action.icon as any} size={20} color={action.color} />
+              <Text style={styles.actionBtnText}>{action.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  header: { paddingHorizontal: 20, paddingTop: 54, paddingBottom: 20 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { ...Typography.h3, color: Colors.textPrimary },
-  heroCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  heroLeft: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  vehicleEmoji: { fontSize: 44 },
-  vehicleName: { ...Typography.h3, color: Colors.textPrimary },
-  vehicleSub: { ...Typography.caption, color: Colors.textSecondary, marginTop: 2 },
-  plateText: { ...Typography.tiny, color: Colors.secondary, fontWeight: '700', marginTop: 4 },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tag: { backgroundColor: Colors.glassLight, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.full, borderWidth: 1, borderColor: Colors.glassBorder },
-  tagText: { ...Typography.tiny, color: Colors.textSecondary, fontWeight: '600' },
-  scroll: { paddingHorizontal: 20, paddingTop: 16 },
-  section: { marginBottom: 12 },
-  sectionTitle: { ...Typography.h4, color: Colors.textPrimary, marginBottom: 14 },
-  healthGrid: { flexDirection: 'row', justifyContent: 'space-around' },
-  healthCircle: { alignItems: 'center', gap: 8 },
-  healthLabel: { ...Typography.tiny, color: Colors.textSecondary, fontWeight: '600' },
-  infoRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  infoIcon: { fontSize: 18, width: 28 },
-  infoLabel: { flex: 1, ...Typography.body, color: Colors.textSecondary },
-  infoValue: { ...Typography.bodyBold },
-  actionsRow: { flexDirection: 'row', gap: 10 },
-  actionBtn: { flex: 1, alignItems: 'center', padding: 14, borderRadius: Radius.lg, borderWidth: 1 },
-  actionIcon: { fontSize: 24, marginBottom: 6 },
-  actionLabel: { ...Typography.tiny, fontWeight: '700' },
-  readinessBtn: { flexDirection: 'row', alignItems: 'center', padding: 18, borderRadius: Radius.xl, gap: 14, borderWidth: 1, borderColor: Colors.primary + '33' },
-  readinessIcon: { fontSize: 28 },
-  readinessText: { ...Typography.bodyBold, color: Colors.textPrimary },
-  readinessSub: { ...Typography.tiny, color: Colors.textSecondary, marginTop: 2 },
-  deleteBtn: {
+  container: {
+    flex: 1,
+    backgroundColor: '#050811',
+  },
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.danger + '15',
-    borderWidth: 1,
-    borderColor: Colors.danger + '40',
-    gap: 8,
-    marginBottom: 80,
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'web' ? 16 : 45,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(148, 163, 184, 0.16)',
+    backgroundColor: '#0D1526',
   },
-  deleteBtnText: {
-    ...Typography.bodyBold,
-    color: Colors.danger,
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#050811',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: 'rgba(14, 165, 233, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.34)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#F8FAFC',
+  },
+  scroll: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 40,
+    maxWidth: 640,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  heroCard: {
+    marginBottom: 14,
+  },
+  heroImageWrap: {
+    height: 180,
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginBottom: 12,
+  },
+  heroImg: {
+    width: '100%',
+    height: '100%',
+  },
+  heroInfo: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 14,
+  },
+  vehicleName: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#F8FAFC',
+  },
+  vehicleSub: {
+    fontSize: 13,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  vehiclePlate: {
+    fontSize: 12,
+    color: '#38BDF8',
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  specGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    backgroundColor: '#050811',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+  },
+  specCell: {
+    width: '48%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  specText: {
+    fontSize: 12,
+    color: '#94A3B8',
+    fontWeight: '600',
+  },
+  sectionCard: {
+    marginBottom: 14,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#F8FAFC',
+  },
+  healthList: {
+    gap: 12,
+  },
+  healthRow: {
+    gap: 4,
+  },
+  healthMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  healthLabel: {
+    flex: 1,
+    fontSize: 13,
+    color: '#CBD5E1',
+    fontWeight: '600',
+  },
+  healthValue: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(148, 163, 184, 0.16)',
+  },
+  infoLabel: {
+    flex: 1,
+    fontSize: 13,
+    color: '#64748B',
+  },
+  infoValue: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  actionGrid: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  actionBtn: {
+    flex: 1,
+    backgroundColor: '#0D1526',
+    borderRadius: 12,
+    padding: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+  },
+  actionBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#F8FAFC',
+    textAlign: 'center',
   },
 });

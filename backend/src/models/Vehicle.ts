@@ -42,7 +42,7 @@ const VehicleSchema: Schema = new Schema({
   engineHealth: { type: Number, default: 100 },
   fuelTankCapacity: { type: Number, default: null },
   batteryCapacity: { type: Number, default: null },
-  rangeKm: { type: Number, required: true },
+  rangeKm: { type: Number, default: 450 },
   status: { type: String, default: 'Ready' },
   insuranceExpiry: { type: String },
   lastService: { type: String },

@@ -1,152 +1,124 @@
-import React, { useEffect, useRef } from 'react';
-
-import {
-  View,
-  Text,
-  StyleSheet,
-  Animated,
-  Easing,
-} from 'react-native';
-
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Background from '../components/Background';
+import GlassCard from '../components/GlassCard';
+import { apiService } from '../services/api';
 
-export default function ScanLoadingScreen({ navigation }: any) {
-
-  const rotateAnim = useRef(
-    new Animated.Value(0)
-  ).current;
+export default function ScanLoadingScreen({ navigation, route }: any) {
+  const [step, setStep] = useState(1);
+  const scanParams = route?.params || {};
 
   useEffect(() => {
+    let active = true;
+    const timer1 = setTimeout(() => active && setStep(2), 700);
+    const timer2 = setTimeout(() => active && setStep(3), 1400);
 
-    Animated.loop(
+    (async () => {
+      try {
+        const [report] = await Promise.all([
+          apiService.createScan({
+            vehicleId: scanParams.vehicleId,
+            vehicleName: scanParams.vehicleName,
+            model: scanParams.model,
+            year: scanParams.year,
+            fuelType: scanParams.fuelType,
+            scanSource: scanParams.scanSource || 'telemetry',
+          }),
+          new Promise((resolve) => setTimeout(resolve, 2100)),
+        ]);
 
-      Animated.timing(rotateAnim, {
+        if (active) {
+          navigation.replace('Result', { scanId: report?._id, report });
+        }
+      } catch (err: any) {
+        if (active) {
+          navigation.replace('Result', {
+            report: {
+              errorMessage: err?.response?.data?.message || 'Unable to save diagnostic scan to server.',
+              vehicleName: scanParams.vehicleName,
+            },
+          });
+        }
+      }
+    })();
 
-        toValue: 1,
-        duration: 2500,
-        easing: Easing.linear,
-        useNativeDriver: true,
-
-      })
-
-    ).start();
-
-    // AUTO NAVIGATE
-    setTimeout(() => {
-
-      navigation.replace('Result');
-
-    }, 4000);
-
-  }, []);
-
-  const rotate = rotateAnim.interpolate({
-
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-
-  });
+    return () => {
+      active = false;
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+    };
+  }, [navigation]);
 
   return (
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#050811" />
 
-    <Background>
-
-      <View style={styles.container}>
-
-        {/* SCAN ANIMATION */}
-        <Animated.View
-          style={[
-            styles.scanCircle,
-            {
-              transform: [{ rotate }],
-            },
-          ]}
-        >
-
-          <Ionicons
-            name="scan-circle"
-            size={120}
-            color="#f59e0b"
-          />
-
-        </Animated.View>
-
-        {/* TITLE */}
-        <Text style={styles.title}>
-          AI Vehicle Analysis
-        </Text>
-
+      <GlassCard style={styles.card} padding={24}>
+        <ActivityIndicator size="large" color="#38BDF8" style={{ marginBottom: 20 }} />
+        <Text style={styles.title}>Processing Telematics Scan</Text>
         <Text style={styles.subtitle}>
-          Scanning engine health, brake condition,
-          battery efficiency and AI diagnostics...
+          Analyzing {scanParams.vehicleName || 'vehicle'} waveforms & live telemetry
         </Text>
 
-        {/* LOADING BOXES */}
-        <View style={styles.loadingBox}>
-          <Text style={styles.loadingText}>
-            ✔ Engine Analysis Complete
-          </Text>
+        <View style={styles.stepList}>
+          <View style={styles.stepRow}>
+            <Ionicons name={step >= 1 ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={step >= 1 ? '#10B981' : '#CBD5E1'} />
+            <Text style={[styles.stepText, step >= 1 && styles.stepTextActive]}>Engine Sound Waveform Analysis</Text>
+          </View>
+          <View style={styles.stepRow}>
+            <Ionicons name={step >= 2 ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={step >= 2 ? '#10B981' : '#CBD5E1'} />
+            <Text style={[styles.stepText, step >= 2 && styles.stepTextActive]}>Battery & Alternator Signal Check</Text>
+          </View>
+          <View style={styles.stepRow}>
+            <Ionicons name={step >= 3 ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={step >= 3 ? '#10B981' : '#CBD5E1'} />
+            <Text style={[styles.stepText, step >= 3 && styles.stepTextActive]}>AI Fault Risk Matrix Prediction</Text>
+          </View>
         </View>
-
-        <View style={styles.loadingBox}>
-          <Text style={styles.loadingText}>
-            ✔ Battery Health Processing
-          </Text>
-        </View>
-
-        <View style={styles.loadingBox}>
-          <Text style={styles.loadingText}>
-            ✔ AI Risk Prediction Running
-          </Text>
-        </View>
-
-      </View>
-
-    </Background>
+      </GlassCard>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-
   container: {
     flex: 1,
-    justifyContent: 'center',
+    backgroundColor: '#050811',
     alignItems: 'center',
-    padding: 25,
+    justifyContent: 'center',
+    padding: 20,
   },
-
-  scanCircle: {
-    marginBottom: 40,
-  },
-
-  title: {
-    color: 'white',
-    fontSize: 34,
-    fontWeight: 'bold',
-    marginBottom: 15,
-    textAlign: 'center',
-  },
-
-  subtitle: {
-    color: '#9ca3af',
-    textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 40,
-    fontSize: 15,
-  },
-
-  loadingBox: {
+  card: {
+    alignItems: 'center',
+    maxWidth: 440,
     width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    padding: 18,
-    borderRadius: 20,
-    marginBottom: 15,
   },
-
-  loadingText: {
-    color: 'white',
-    fontSize: 15,
+  title: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#F8FAFC',
+    marginBottom: 4,
   },
-
+  subtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  stepList: {
+    width: '100%',
+    gap: 12,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  stepText: {
+    fontSize: 13,
+    color: '#94A3B8',
+  },
+  stepTextActive: {
+    color: '#F8FAFC',
+    fontWeight: '600',
+  },
 });

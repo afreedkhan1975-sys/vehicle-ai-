@@ -1,0 +1,19 @@
+{
+  "name": "aerotwin-appium-mobile-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone Appium 2 + WebdriverIO End-to-End Mobile Test Suite for AeroTwin AI (Android & iOS)",
+  "scripts": {
+    "appium:start": "appium --port 4723",
+    "test:android": "node e2e.mobile.test.js --platform=android",
+    "test:ios": "node e2e.mobile.test.js --platform=ios",
+    "verify": "node verifySuite.js",
+    "verify:syntax": "node --check e2e.mobile.test.js && node --check appium.config.js && node --check verifySuite.js"
+  },
+  "dependencies": {
+    "webdriverio": "^9.4.0"
+  },
+  "devDependencies": {
+    "appium": "^2.11.3"
+  }
+}
