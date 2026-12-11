@@ -8,7 +8,22 @@ const fs = require('fs');
 const path = require('path');
 
 const APP_URL = process.env.WEB_BASE_URL || 'http://localhost:8081';
-const CHROME_BIN = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+
+function resolveChromeBinary() {
+  if (process.env.CHROME_BIN && fs.existsSync(process.env.CHROME_BIN)) {
+    return process.env.CHROME_BIN;
+  }
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+          'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+        ]
+      : ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+  return candidates.find((p) => fs.existsSync(p)) || null;
+}
+
+const CHROME_BIN = resolveChromeBinary();
 
 const results = [];
 
@@ -89,7 +104,9 @@ async function clickQuickActionOrText(driver, text) {
 async function main() {
   console.log(`\nStarting Selenium Headless Chrome E2E Suite (34 UI/UX + E2E Cases) against ${APP_URL}...`);
   const options = new chrome.Options();
-  options.setChromeBinaryPath(CHROME_BIN);
+  if (CHROME_BIN) {
+    options.setChromeBinaryPath(CHROME_BIN);
+  }
   options.addArguments('--headless=new', '--disable-gpu', '--no-sandbox', '--window-size=1280,860', '--disable-dev-shm-usage');
 
   const driver = await new Builder().forBrowser('chrome').setChromeOptions(options).build();

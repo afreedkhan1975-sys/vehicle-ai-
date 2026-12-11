@@ -2205,11 +2205,21 @@ async function reverseWithBestProvider(lat: number, lon: number, googleKey?: str
       addr.suburb || addr.neighbourhood || addr.quarter || addr.village || addr.hamlet,
       addr.city || addr.town || addr.county || addr.state_district || addr.state,
     ].filter(Boolean);
-    const label = parts.length > 0 ? parts.join(', ') : (r?.data?.display_name?.split(',')[0] ?? `${lat.toFixed(4)}, ${lon.toFixed(4)}`);
-    return { label, provider: 'nominatim' };
-  } catch {
-    return { label: `${lat.toFixed(4)}, ${lon.toFixed(4)}`, provider: 'coords' };
+    const label = parts.length > 0 ? parts.join(', ') : (r?.data?.display_name?.split(',')[0] ?? '');
+    if (label) return { label, provider: 'nominatim' };
+  } catch {}
+
+  let nearestCity = '';
+  let minKm = 25;
+  for (const [name, c] of Object.entries(CITY_COORDINATES)) {
+    const d = haversineKm(lat, lon, c.lat, c.lon);
+    if (d < minKm) {
+      minKm = d;
+      nearestCity = name.replace(/\b\w/g, (ch) => ch.toUpperCase());
+    }
   }
+  if (nearestCity) return { label: nearestCity, provider: 'city-fallback' };
+  return { label: `${lat.toFixed(4)}, ${lon.toFixed(4)}`, provider: 'coords' };
 }
 
 app.get('/api/location/config', (req: Request, res: Response) => {
@@ -2304,10 +2314,18 @@ app.get('/api/location/search', async (req: Request, res: Response) => {
           provider: 'nominatim',
         };
       });
-    return res.json(places);
-  } catch {
-    return res.json([]);
-  }
+    if (places.length > 0) return res.json(places);
+  } catch {}
+
+  const ql = q.toLowerCase();
+  const dictMatches = Object.entries(CITY_COORDINATES)
+    .filter(([name]) => name.includes(ql))
+    .slice(0, 6)
+    .map(([name, c]) => {
+      const cap = name.replace(/\b\w/g, (ch) => ch.toUpperCase());
+      return { label: cap, fullName: `${cap}, India`, coords: { lat: c.lat, lon: c.lon }, provider: 'city-fallback' };
+    });
+  return res.json(dictMatches);
 });
 
 async function readLocalWifiBssids(): Promise<Array<{ macAddress: string; signalStrength?: number }>> {
